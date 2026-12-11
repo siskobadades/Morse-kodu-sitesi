@@ -1,0 +1,1164 @@
+```html
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mors Kodu Stüdyosu — Sessiz Pratik & Sentezleyici</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            900: '#0f172a',
+                            950: '#080d1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Telgraf Tuşu Basılma Efekti */
+        .telegraph-btn {
+            transition: transform 0.05s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.05s ease, border-color 0.1s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        .telegraph-btn:active, .telegraph-btn.pressed {
+            transform: translateY(4px) scale(0.985);
+            border-color: #34d399;
+            box-shadow: 0 2px 16px rgba(16, 185, 129, 0.45), inset 0 3px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Harf Kartı Vurgusu */
+        .letter-card {
+            transition: all 0.15s ease;
+        }
+        .letter-card.active-playing {
+            transform: translateY(-3px) scale(1.04);
+            border-color: #10b981;
+            background-color: rgba(16, 185, 129, 0.16);
+            box-shadow: 0 8px 20px -4px rgba(16, 185, 129, 0.35);
+        }
+
+        /* Yanıp Sönen İmleç */
+        @keyframes cursorBlink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+        .typing-cursor {
+            animation: cursorBlink 1s infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-emerald-500 selection:text-slate-950">
+
+    <!-- Üst Başlık -->
+    <header class="border-b border-slate-800/80 bg-slate-900/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="relative flex items-center justify-center w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 shadow-inner">
+                    <span id="signalLed" class="w-3.5 h-3.5 rounded-full bg-slate-600 transition-all duration-75"></span>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                        Mors Kodu Stüdyosu
+                        <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Kulaklık Modu</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Saf Web Audio sinyali • Cümle biriktirme & harf harf analiz</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 text-xs text-slate-400 bg-slate-800/60 px-3 py-1.5 rounded-xl border border-slate-700/60">
+                <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                </svg>
+                <span>Yalnızca saf bip sesi üretir</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- Ses, Hız ve Bekleme Süresi Ayarları -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <!-- Ses Seviyesi -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-medium">
+                        <span class="text-slate-400">Kulaklık Ses Seviyesi</span>
+                        <span id="volValue" class="font-mono text-emerald-400">%50</span>
+                    </div>
+                    <input id="volSlider" type="range" min="0" max="100" value="50" class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer">
+                </div>
+
+                <!-- Hız (WPM) -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-medium">
+                        <span class="text-slate-400">Oynatma Hızı (WPM)</span>
+                        <span id="wpmValue" class="font-mono text-emerald-400">15 WPM</span>
+                    </div>
+                    <input id="wpmSlider" type="range" min="5" max="30" value="15" class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer">
+                </div>
+
+                <!-- Ton Frekansı (Hz) -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-medium">
+                        <span class="text-slate-400">Bip Tonu (Frekans)</span>
+                        <span id="freqValue" class="font-mono text-emerald-400">650 Hz</span>
+                    </div>
+                    <input id="freqSlider" type="range" min="350" max="1000" step="10" value="650" class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer">
+                </div>
+
+                <!-- Harf Kilitleme Süresi (Telgraf için rahat yazma ayarı) -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-medium">
+                        <span class="text-slate-400">Harf Bekleme Süresi</span>
+                        <span id="pauseValue" class="font-mono text-emerald-400">0.75 sn</span>
+                    </div>
+                    <input id="pauseSlider" type="range" min="400" max="1800" step="50" value="750" class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer">
+                </div>
+            </div>
+        </section>
+
+        <!-- Mod Sekmeleri -->
+        <div class="flex p-1 bg-slate-900 border border-slate-800 rounded-2xl max-w-lg mx-auto">
+            <button id="tabMorseKey" onclick="switchTab('morseKey')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-emerald-500 text-slate-950 shadow">
+                Telgraf Tuşu (Kendin Yaz)
+            </button>
+            <button id="tabTextToMorse" onclick="switchTab('textToMorse')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                Metin / Mors Çevirici
+            </button>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- SEKME 1: TELGRAF TUŞU (CÜMLE BİRİKTİRME & TEMİZ YAZIM)     -->
+        <!-- ========================================================= -->
+        <section id="panelMorseKey" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Sol: Telgraf Tuşu ve Anlık Harf Önizleme (5 Sütun) -->
+                <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-between space-y-5 shadow-lg">
+                    <div class="text-center space-y-1">
+                        <h2 class="text-lg font-bold text-white">Telgraf Anahtarı</h2>
+                        <p class="text-xs text-slate-400">Butona basılı tut veya klavyeden <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-200 font-mono">Boşluk</kbd> kullan.</p>
+                    </div>
+
+                    <!-- Anlık Basılan Sinyal Kutusu (Asla '?' göstermez) -->
+                    <div class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-center space-y-1.5">
+                        <span class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Şu An Yazılan Harf</span>
+                        <div id="liveSymbolBuffer" class="h-11 flex items-center justify-center gap-3 font-mono text-2xl font-bold text-emerald-400">
+                            <span class="text-xs font-sans font-normal text-slate-600">Sinyal bekleniyor...</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400">
+                            Kısa dokun = <span class="text-white font-mono">.</span> (dit) &nbsp;•&nbsp; Uzun bas = <span class="text-white font-mono">-</span> (dah)
+                        </div>
+                    </div>
+
+                    <!-- Büyük Telgraf Tuşu -->
+                    <button id="telegraphButton" class="telegraph-btn w-full h-36 rounded-3xl bg-gradient-to-b from-slate-800 to-slate-850 border-2 border-emerald-500/50 hover:border-emerald-400 shadow-[0_8px_25px_rgba(0,0,0,0.5)] flex flex-col items-center justify-center gap-2 cursor-pointer focus:outline-none">
+                        <div class="w-11 h-11 rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center">
+                            <div class="w-3.5 h-3.5 rounded-full bg-emerald-400"></div>
+                        </div>
+                        <span class="text-base font-bold text-white tracking-wide">BASILI TUT (SİNYAL VER)</span>
+                        <span class="text-xs text-emerald-400/80 font-mono">[SPACE] veya Dokun</span>
+                    </button>
+
+                    <!-- Kontrol Butonları -->
+                    <div class="grid grid-cols-2 gap-2.5 w-full">
+                        <button onclick="insertManualSpace()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+                            Boşluk Ekle ( / )
+                        </button>
+                        <button onclick="backspaceTelegraph()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+                            Son Harfi Sil
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sağ: Kalıcı Cümle Kutusu ve Harf Harf Kartlar (7 Sütun) -->
+                <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5 shadow-lg">
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-base font-bold text-white">Yazdığın Cümle</h3>
+                                <span id="telegraphCountBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700">0 harf</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button onclick="replayTelegraphSentence()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition">
+                                    🔊 Cümleyi Dinle
+                                </button>
+                                <button onclick="finishAndResetSentence()" class="text-xs sm:text-sm font-bold px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                                    <span>Bitti / Reset</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Cümle Görünümü (D -> DO -> DOD -> DOD SELAM şeklinde birikir) -->
+                        <div id="telegraphSentenceBox" class="w-full min-h-[88px] bg-slate-950 border border-slate-800 rounded-xl p-4 text-2xl sm:text-3xl font-extrabold tracking-wide text-white break-words leading-snug">
+                            <span class="text-slate-600 text-sm font-normal">Telgraf tuşuna bastıkça harfler burada yan yana birikecek...</span>
+                        </div>
+
+                        <!-- Tam Mors Dizilimi -->
+                        <div id="telegraphMorseBox" class="w-full bg-slate-950/80 border border-slate-800/80 rounded-xl px-4 py-2.5 font-mono text-sm text-emerald-400 break-words min-h-[40px]">
+                            <span class="text-slate-600 text-xs font-sans">Nokta-çizgi karşılığı burada birikir</span>
+                        </div>
+                    </div>
+
+                    <!-- Harf Harf Çözümleme Kartları -->
+                    <div class="space-y-2 flex-1 flex flex-col">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-400">Harf Harf Açılım (Üzerine tıkla ve sesini dinle)</span>
+                        </div>
+                        <div id="telegraphCardsGrid" class="flex-1 min-h-[130px] max-h-[220px] overflow-y-auto bg-slate-950/60 border border-slate-800 rounded-xl p-3 grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2 content-start">
+                            <!-- Onaylanan her harf kalıcı kart olarak buraya eklenir -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tamamlanan Cümleler Geçmişi -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-white">Tamamlanan Cümleler (Geçmiş)</h3>
+                        <p class="text-xs text-slate-400"><strong>"Bitti / Reset"</strong> butonuna bastığında yazdığın cümle buraya kaydedilir ve ekran yeni cümle için sıfırlanır.</p>
+                    </div>
+                    <button id="clearHistoryBtn" onclick="clearSavedHistory()" class="hidden text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-rose-400 border border-slate-700 transition">
+                        Geçmişi Sil
+                    </button>
+                </div>
+                <div id="savedHistoryList" class="space-y-2">
+                    <div class="text-xs text-slate-500 bg-slate-950/60 border border-dashed border-slate-800 rounded-xl p-3.5 text-center">
+                        Henüz kaydedilmiş cümle yok. Cümleni bitirince <strong>"Bitti / Reset"</strong> butonuna bas.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- SEKME 2: METİN / MORS ÇEVİRİCİ & DİNLEYİCİ                -->
+        <!-- ========================================================= -->
+        <section id="panelTextToMorse" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Sol: Metin Girişi -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4 shadow-lg">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="textInput" class="text-sm font-semibold text-slate-200">Yazmak İstediğin Kelime / Cümle</label>
+                            <label class="inline-flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+                                <input id="typeBeepToggle" type="checkbox" checked class="rounded accent-emerald-500 bg-slate-800 border-slate-700">
+                                <span>Yazarken ses çal</span>
+                            </label>
+                        </div>
+                        <textarea id="textInput" rows="3" placeholder="Örn: DOD SELAM NASILSIN..." class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-3.5 text-base text-white placeholder-slate-600 outline-none resize-none transition">DOD</textarea>
+                        <p class="text-[11px] text-slate-500">Türkçe karakterler (Ç, Ğ, İ, Ö, Ş, Ü) otomatik olarak (C, G, I, O, S, U) karşılıklarına çevrilir.</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                        <button id="playAllBtn" onclick="playFullSequence()" class="flex-1 min-w-[140px] py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-500/20">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                            <span id="playBtnText">Mors Sesini Çal</span>
+                        </button>
+                        <button onclick="stopPlayback()" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm transition border border-slate-700">
+                            Durdur
+                        </button>
+                        <button onclick="clearTextInput()" class="py-3 px-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-white text-sm transition border border-slate-800">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sağ: Tam Mors Çıktısı -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4 shadow-lg">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-semibold text-slate-200">Mors Kodu Çıktısı</span>
+                            <button onclick="copyPlainString(document.getElementById('morseFullOutput').textContent)" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition">
+                                Kopyala
+                            </button>
+                        </div>
+                        <div id="morseFullOutput" class="w-full min-h-[92px] bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono text-lg sm:text-xl tracking-wider text-emerald-400 break-words leading-relaxed">
+                            -.. --- -..
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-slate-400 bg-slate-950/60 px-3.5 py-2.5 rounded-xl border border-slate-800/80">
+                        <span>Nokta (<strong class="text-white font-mono">.</strong>) = Kısa dit</span>
+                        <span>Çizgi (<strong class="text-white font-mono">-</strong>) = Uzun dah</span>
+                        <span><strong class="text-white font-mono">/</strong> = Kelime arası</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Harf Harf Çözümleme Kartları -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-lg">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-white">Harf Harf Mors Açılımı</h2>
+                        <p class="text-xs text-slate-400">Herhangi bir harf kartına tıklayarak sadece o harfin sesini tek başına dinleyebilirsin.</p>
+                    </div>
+                    <span id="charCountBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">3 karakter</span>
+                </div>
+
+                <div id="letterBreakdownGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
+                    <!-- JS ile doldurulur -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Hızlı Başvuru Tablosu (Açılır/Kapanır) -->
+        <section class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
+            <button onclick="toggleCheatSheet()" class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-800/40 transition">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span class="text-sm font-bold text-white">Mors Alfabesi Hızlı Bakış Tablosu (Tıkla ve Sesini Dinle)</span>
+                </div>
+                <svg id="cheatSheetArrow" class="w-5 h-5 text-slate-400 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
+            <div id="cheatSheetContent" class="px-5 pb-5 pt-1 border-t border-slate-800/60">
+                <div id="cheatSheetGrid" class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-9 lg:grid-cols-12 gap-2 pt-3">
+                    <!-- JS ile doldurulur -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bildirim Kutusu -->
+    <div id="toastBox" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 border border-emerald-500/40 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm font-medium">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toastMessage">Bildirim</span>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. MORS SÖZLÜĞÜ VE YARDIMCI FONKSİYONLAR
+        // ==========================================
+        const MORSE_MAP = {
+            'A': '.-',    'B': '-...',  'C': '-.-.',  'D': '-..',   'E': '.',
+            'F': '..-.',  'G': '--.',   'H': '....',  'I': '..',    'J': '.---',
+            'K': '-.-',   'L': '.-..',  'M': '--',    'N': '-.',    'O': '---',
+            'P': '.--.',  'Q': '--.-',  'R': '.-.',   'S': '...',   'T': '-',
+            'U': '..-',   'V': '...-',  'W': '.--',   'X': '-..-',  'Y': '-.--',
+            'Z': '--..',
+            '0': '-----', '1': '.----', '2': '..---', '3': '...--', '4': '....-',
+            '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.',
+            '.': '.-.-.-', ',': '--..--', '?': '..--..', '!': '-.-.--', '-': '-....-'
+        };
+
+        const REVERSE_MORSE_MAP = Object.entries(MORSE_MAP).reduce((acc, [char, code]) => {
+            acc[code] = char;
+            return acc;
+        }, {});
+
+        function normalizeTurkishText(text) {
+            const trMap = {
+                'ç': 'C', 'Ç': 'C',
+                'ğ': 'G', 'Ğ': 'G',
+                'ı': 'I', 'I': 'I',
+                'i': 'I', 'İ': 'I',
+                'ö': 'O', 'Ö': 'O',
+                'ş': 'S', 'Ş': 'S',
+                'ü': 'U', 'Ü': 'U'
+            };
+            return text.split('').map(ch => trMap[ch] || ch.toUpperCase()).join('');
+        }
+
+        function morseToRhythmText(morseCode) {
+            if (!morseCode) return '';
+            return morseCode.split('').map(sym => sym === '.' ? 'dit' : (sym === '-' ? 'dah' : '')).filter(Boolean).join('-');
+        }
+
+        // ==========================================
+        // 2. WEB AUDIO API SAF MORS SENTEZLEYİCİ
+        // ==========================================
+        let audioCtx = null;
+        let activeOscillator = null;
+        let activeGain = null;
+
+        const settings = {
+            volume: 0.5,
+            wpm: 15,
+            frequency: 650,
+            letterPauseMs: 750
+        };
+
+        function getDitDurationMs() {
+            return Math.round(1200 / settings.wpm);
+        }
+
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function setSignalLed(isOn) {
+            const led = document.getElementById('signalLed');
+            if (!led) return;
+            if (isOn) {
+                led.classList.remove('bg-slate-600');
+                led.classList.add('bg-emerald-400', 'shadow-[0_0_14px_#34d399]');
+            } else {
+                led.classList.remove('bg-emerald-400', 'shadow-[0_0_14px_#34d399]');
+                led.classList.add('bg-slate-600');
+            }
+        }
+
+        function startTone() {
+            try {
+                ensureAudioContext();
+                if (activeOscillator) return;
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(settings.frequency, now);
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.exponentialRampToValueAtTime(Math.max(0.001, settings.volume * 0.4), now + 0.008);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(now);
+                activeOscillator = osc;
+                activeGain = gain;
+                setSignalLed(true);
+            } catch (err) {
+                console.error('Ses başlatma hatası:', err);
+            }
+        }
+
+        function stopTone() {
+            try {
+                if (!activeOscillator || !audioCtx) {
+                    setSignalLed(false);
+                    return;
+                }
+                const now = audioCtx.currentTime;
+                activeGain.gain.cancelScheduledValues(now);
+                activeGain.gain.setValueAtTime(Math.max(0.0001, activeGain.gain.value), now);
+                activeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.01);
+
+                const oscToStop = activeOscillator;
+                setTimeout(() => {
+                    try {
+                        oscToStop.stop();
+                        oscToStop.disconnect();
+                    } catch (e) {}
+                }, 15);
+
+                activeOscillator = null;
+                activeGain = null;
+                setSignalLed(false);
+            } catch (err) {
+                console.error('Ses durdurma hatası:', err);
+            }
+        }
+
+        function playBeep(durationMs) {
+            return new Promise((resolve) => {
+                if (isPlaybackCancelled) {
+                    resolve();
+                    return;
+                }
+                startTone();
+                setTimeout(() => {
+                    stopTone();
+                    resolve();
+                }, durationMs);
+            });
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        let isPlayingSequence = false;
+        let isPlaybackCancelled = false;
+
+        async function playSingleCharacter(char, morse, cardElementId = null) {
+            if (isPlayingSequence) stopPlayback();
+            isPlaybackCancelled = false;
+
+            const card = cardElementId ? document.getElementById(cardElementId) : null;
+            if (card) card.classList.add('active-playing');
+
+            const ditMs = getDitDurationMs();
+            const dahMs = ditMs * 3;
+
+            for (let i = 0; i < morse.length; i++) {
+                if (isPlaybackCancelled) break;
+                const sym = morse[i];
+                await playBeep(sym === '.' ? ditMs : dahMs);
+                if (i < morse.length - 1) {
+                    await sleep(ditMs);
+                }
+            }
+
+            if (card) card.classList.remove('active-playing');
+        }
+
+        function stopPlayback() {
+            isPlaybackCancelled = true;
+            isPlayingSequence = false;
+            stopTone();
+            const btnText = document.getElementById('playBtnText');
+            if (btnText) btnText.textContent = 'Mors Sesini Çal';
+            document.querySelectorAll('.letter-card.active-playing').forEach(el => el.classList.remove('active-playing'));
+        }
+
+        // =========================================================
+        // 3. TELGRAF TUŞU İLE CÜMLE YAZMA (ASLA '?' KOYMAZ & SİLMEZ)
+        // =========================================================
+        const telegraphBtn = document.getElementById('telegraphButton');
+        const liveSymbolBufferEl = document.getElementById('liveSymbolBuffer');
+        const telegraphSentenceBoxEl = document.getElementById('telegraphSentenceBox');
+        const telegraphMorseBoxEl = document.getElementById('telegraphMorseBox');
+        const telegraphCardsGridEl = document.getElementById('telegraphCardsGrid');
+        const telegraphCountBadgeEl = document.getElementById('telegraphCountBadge');
+        const savedHistoryListEl = document.getElementById('savedHistoryList');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+        let keyDownTimestamp = 0;
+        let isKeyPressed = false;
+        let currentSymbolBuffer = '';
+        let letterCommitTimer = null;
+        let wordSpaceTimer = null;
+
+        // Kalıcı cümle dizisi: [{ char: 'D', morse: '-..' }, { char: 'O', morse: '---' }]
+        let sentenceEntries = [];
+        let savedSentences = [];
+
+        function handleKeyPressStart(e) {
+            // Sadece Telgraf sekmesi açıkken Space tuşunu yakala
+            const isTelegraphActive = !document.getElementById('panelMorseKey').classList.contains('hidden');
+            if (e && e.type === 'keydown') {
+                if (!isTelegraphActive) return;
+                if (document.activeElement && (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT')) return;
+                if (e.code !== 'Space') return;
+                e.preventDefault();
+                if (e.repeat) return;
+            }
+            if (isKeyPressed) return;
+
+            isKeyPressed = true;
+            keyDownTimestamp = performance.now();
+            clearTimeout(letterCommitTimer);
+            clearTimeout(wordSpaceTimer);
+
+            telegraphBtn.classList.add('pressed');
+            startTone();
+        }
+
+        function handleKeyPressEnd(e) {
+            if (e && e.type === 'keyup') {
+                if (e.code !== 'Space') return;
+            }
+            if (!isKeyPressed) return;
+
+            isKeyPressed = false;
+            telegraphBtn.classList.remove('pressed');
+            stopTone();
+
+            const pressDuration = performance.now() - keyDownTimestamp;
+            // 180ms altı = nokta (.), 180ms ve üzeri = çizgi (-)
+            const symbol = pressDuration < 180 ? '.' : '-';
+
+            // Maksimum 6 işaretten uzunsa tamponu sıfırla
+            if (currentSymbolBuffer.length >= 6) {
+                currentSymbolBuffer = '';
+            }
+            currentSymbolBuffer += symbol;
+            updateLiveBufferDisplay();
+
+            // Harfi cümleye ekleme zamanlayıcısı
+            letterCommitTimer = setTimeout(() => {
+                commitCurrentBufferToSentence();
+            }, settings.letterPauseMs);
+
+            // Kelime arası otomatik boşluk zamanlayıcısı (Cümleyi silmez, sadece kelime boşluğu ekler)
+            const wordGapMs = Math.max(1800, settings.letterPauseMs * 2.6);
+            wordSpaceTimer = setTimeout(() => {
+                if (sentenceEntries.length > 0 && sentenceEntries[sentenceEntries.length - 1].char !== ' ') {
+                    sentenceEntries.push({ char: ' ', morse: '/' });
+                    renderTelegraphSentence();
+                }
+            }, wordGapMs);
+        }
+
+        // Anlık basılan nokta/çizgileri göster (Kesinlikle '?' işareti göstermez)
+        function updateLiveBufferDisplay() {
+            if (!currentSymbolBuffer) {
+                liveSymbolBufferEl.innerHTML = '<span class="text-xs font-sans font-normal text-slate-600">Sinyal bekleniyor...</span>';
+                return;
+            }
+            const candidateChar = REVERSE_MORSE_MAP[currentSymbolBuffer];
+            if (candidateChar) {
+                liveSymbolBufferEl.innerHTML = `
+                    <span class="tracking-widest">${currentSymbolBuffer}</span>
+                    <span class="text-base px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-sans font-bold">${candidateChar}</span>
+                `;
+            } else {
+                // Henüz tam harfe dönüşmediyse sadece noktaları/çizgileri temiz şekilde göster
+                liveSymbolBufferEl.innerHTML = `<span class="tracking-widest text-amber-300">${currentSymbolBuffer}</span>`;
+            }
+        }
+
+        // Tamponu cümleye kalıcı harf olarak ekle (Geçersiz dizilimse '?' eklemeden temizle)
+        function commitCurrentBufferToSentence() {
+            if (!currentSymbolBuffer) return;
+            const matchedChar = REVERSE_MORSE_MAP[currentSymbolBuffer];
+
+            if (matchedChar) {
+                sentenceEntries.push({ char: matchedChar, morse: currentSymbolBuffer });
+                renderTelegraphSentence();
+            } else {
+                // Tanımsız bir ritim basıldıysa cümleye '?' koyma, sadece kullanıcıya ufak bilgi ver
+                showToast(`"${currentSymbolBuffer}" karşılığı bulunamadı, yoksayıldı.`);
+            }
+
+            currentSymbolBuffer = '';
+            updateLiveBufferDisplay();
+        }
+
+        // Kalıcı Cümleyi ve Harf Kartlarını Ekrana Çiz
+        function renderTelegraphSentence() {
+            const letterCount = sentenceEntries.filter(item => item.char !== ' ').length;
+            telegraphCountBadgeEl.textContent = `${letterCount} harf`;
+
+            if (sentenceEntries.length === 0) {
+                telegraphSentenceBoxEl.innerHTML = '<span class="text-slate-600 text-sm font-normal">Telgraf tuşuna bastıkça harfler burada yan yana birikecek...</span>';
+                telegraphMorseBoxEl.innerHTML = '<span class="text-slate-600 text-xs font-sans">Nokta-çizgi karşılığı burada birikir</span>';
+                telegraphCardsGridEl.innerHTML = '';
+                return;
+            }
+
+            // Cümle metni (D -> DO -> DOD -> DOD SELAM)
+            const sentenceText = sentenceEntries.map(item => item.char).join('');
+            const fullMorse = sentenceEntries.map(item => item.morse).join(' ');
+
+            telegraphSentenceBoxEl.innerHTML = `${escapeHtml(sentenceText)}<span class="typing-cursor text-emerald-400 font-normal ml-0.5">|</span>`;
+            telegraphMorseBoxEl.textContent = fullMorse;
+
+            // Harf harf kalıcı kartlar
+            telegraphCardsGridEl.innerHTML = '';
+            sentenceEntries.forEach((item, idx) => {
+                if (item.char === ' ') {
+                    const spaceEl = document.createElement('div');
+                    spaceEl.id = `tg-card-${idx}`;
+                    spaceEl.className = 'letter-card rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-2 flex flex-col items-center justify-center text-center opacity-60';
+                    spaceEl.innerHTML = `
+                        <span class="text-[10px] font-semibold text-slate-500">BOŞLUK</span>
+                        <span class="font-mono text-sm font-bold text-slate-600">/</span>
+                    `;
+                    telegraphCardsGridEl.appendChild(spaceEl);
+                } else {
+                    const card = document.createElement('button');
+                    card.type = 'button';
+                    card.id = `tg-card-${idx}`;
+                    card.onclick = () => playSingleCharacter(item.char, item.morse, `tg-card-${idx}`);
+                    card.className = 'letter-card rounded-xl border border-slate-800 bg-slate-900 hover:border-emerald-500/50 hover:bg-slate-800/80 p-2 flex flex-col items-center justify-center text-center cursor-pointer transition';
+                    card.innerHTML = `
+                        <span class="text-lg font-extrabold text-white">${item.char}</span>
+                        <span class="font-mono text-xs font-bold text-emerald-400 tracking-wider">${item.morse}</span>
+                        <span class="text-[10px] text-slate-500 mt-0.5">${morseToRhythmText(item.morse)}</span>
+                    `;
+                    telegraphCardsGridEl.appendChild(card);
+                }
+            });
+
+            telegraphCardsGridEl.scrollTop = telegraphCardsGridEl.scrollHeight;
+        }
+
+        // Manuel Boşluk Ekle
+        function insertManualSpace() {
+            clearTimeout(letterCommitTimer);
+            clearTimeout(wordSpaceTimer);
+            commitCurrentBufferToSentence();
+            if (sentenceEntries.length > 0 && sentenceEntries[sentenceEntries.length - 1].char !== ' ') {
+                sentenceEntries.push({ char: ' ', morse: '/' });
+                renderTelegraphSentence();
+            }
+        }
+
+        // Son Harfi veya Aktif İşareti Sil
+        function backspaceTelegraph() {
+            clearTimeout(letterCommitTimer);
+            clearTimeout(wordSpaceTimer);
+            if (currentSymbolBuffer.length > 0) {
+                currentSymbolBuffer = currentSymbolBuffer.slice(0, -1);
+                updateLiveBufferDisplay();
+                return;
+            }
+            if (sentenceEntries.length > 0) {
+                sentenceEntries.pop();
+                renderTelegraphSentence();
+            }
+        }
+
+        // Bitti / Reset: Yazılan cümleyi geçmişe kaydeder ve yeni cümle için ekranı sıfırlar
+        function finishAndResetSentence() {
+            clearTimeout(letterCommitTimer);
+            clearTimeout(wordSpaceTimer);
+            commitCurrentBufferToSentence();
+
+            // Sondaki boşlukları temizle
+            while (sentenceEntries.length > 0 && sentenceEntries[sentenceEntries.length - 1].char === ' ') {
+                sentenceEntries.pop();
+            }
+
+            if (sentenceEntries.length === 0) {
+                currentSymbolBuffer = '';
+                updateLiveBufferDisplay();
+                renderTelegraphSentence();
+                showToast('Ekran sıfırlandı, yeni cümle yazabilirsin.');
+                return;
+            }
+
+            const finalText = sentenceEntries.map(item => item.char).join('');
+            const finalMorse = sentenceEntries.map(item => item.morse).join(' ');
+            const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            savedSentences.unshift({
+                text: finalText,
+                morse: finalMorse,
+                time: timeStr
+            });
+
+            // Yeni cümle için sıfırla
+            sentenceEntries = [];
+            currentSymbolBuffer = '';
+            updateLiveBufferDisplay();
+            renderTelegraphSentence();
+            renderSavedHistory();
+            showToast('Cümle kaydedildi ve ekran sıfırlandı!');
+        }
+
+        // Yazılan aktif cümleyi harf harf vurgulayarak seslendir
+        async function replayTelegraphSentence() {
+            commitCurrentBufferToSentence();
+            if (sentenceEntries.length === 0) {
+                showToast('Dinlemek için önce telgraf tuşuyla bir şeyler yaz.');
+                return;
+            }
+            if (isPlayingSequence) {
+                stopPlayback();
+                await sleep(60);
+            }
+
+            isPlayingSequence = true;
+            isPlaybackCancelled = false;
+            const ditMs = getDitDurationMs();
+            const dahMs = ditMs * 3;
+
+            for (let i = 0; i < sentenceEntries.length; i++) {
+                if (isPlaybackCancelled) break;
+                const item = sentenceEntries[i];
+                const card = document.getElementById(`tg-card-${i}`);
+
+                if (item.char === ' ') {
+                    if (card) card.classList.add('active-playing');
+                    await sleep(ditMs * 4);
+                    if (card) card.classList.remove('active-playing');
+                    continue;
+                }
+
+                if (card) {
+                    card.classList.add('active-playing');
+                    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+
+                for (let s = 0; s < item.morse.length; s++) {
+                    if (isPlaybackCancelled) break;
+                    const sym = item.morse[s];
+                    await playBeep(sym === '.' ? ditMs : dahMs);
+                    if (s < item.morse.length - 1) await sleep(ditMs);
+                }
+
+                if (card) card.classList.remove('active-playing');
+                if (i < sentenceEntries.length - 1 && !isPlaybackCancelled) {
+                    await sleep(ditMs * 3);
+                }
+            }
+            isPlayingSequence = false;
+        }
+
+        function renderSavedHistory() {
+            if (savedSentences.length === 0) {
+                clearHistoryBtn.classList.add('hidden');
+                savedHistoryListEl.innerHTML = `
+                    <div class="text-xs text-slate-500 bg-slate-950/60 border border-dashed border-slate-800 rounded-xl p-3.5 text-center">
+                        Henüz kaydedilmiş cümle yok. Cümleni bitirince <strong>"Bitti / Reset"</strong> butonuna bas.
+                    </div>
+                `;
+                return;
+            }
+
+            clearHistoryBtn.classList.remove('hidden');
+            savedHistoryListEl.innerHTML = '';
+
+            savedSentences.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+                div.innerHTML = `
+                    <div class="space-y-1 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">#${savedSentences.length - index}</span>
+                            <span class="text-base font-bold text-white break-words">${escapeHtml(item.text)}</span>
+                            <span class="text-[11px] text-slate-500">${item.time}</span>
+                        </div>
+                        <div class="font-mono text-xs sm:text-sm text-emerald-400/90 break-words">${escapeHtml(item.morse)}</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="playMorseString('${item.morse.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-semibold border border-slate-700 transition">
+                            🔊 Dinle
+                        </button>
+                        <button type="button" onclick="copyPlainString('${item.morse.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition">
+                            Kopyala
+                        </button>
+                    </div>
+                `;
+                savedHistoryListEl.appendChild(div);
+            });
+        }
+
+        function clearSavedHistory() {
+            savedSentences = [];
+            renderSavedHistory();
+            showToast('Geçmiş temizlendi.');
+        }
+
+        async function playMorseString(morseStr) {
+            if (!morseStr || !morseStr.trim()) return;
+            if (isPlayingSequence) {
+                stopPlayback();
+                await sleep(60);
+            }
+            isPlayingSequence = true;
+            isPlaybackCancelled = false;
+            const ditMs = getDitDurationMs();
+            const dahMs = ditMs * 3;
+            const tokens = morseStr.trim().split(/\s+/);
+
+            for (let t = 0; t < tokens.length; t++) {
+                if (isPlaybackCancelled) break;
+                const token = tokens[t];
+                if (token === '/') {
+                    await sleep(ditMs * 4);
+                    continue;
+                }
+                for (let s = 0; s < token.length; s++) {
+                    if (isPlaybackCancelled) break;
+                    const sym = token[s];
+                    if (sym === '.' || sym === '-') {
+                        await playBeep(sym === '.' ? ditMs : dahMs);
+                        if (s < token.length - 1) await sleep(ditMs);
+                    }
+                }
+                if (t < tokens.length - 1 && !isPlaybackCancelled) {
+                    await sleep(ditMs * 3);
+                }
+            }
+            isPlayingSequence = false;
+        }
+
+        // Olay Dinleyicileri
+        telegraphBtn.addEventListener('pointerdown', (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            e.preventDefault();
+            handleKeyPressStart(e);
+        });
+        window.addEventListener('pointerup', handleKeyPressEnd);
+        window.addEventListener('pointercancel', handleKeyPressEnd);
+        window.addEventListener('keydown', handleKeyPressStart);
+        window.addEventListener('keyup', handleKeyPressEnd);
+
+        // =========================================================
+        // 4. SEKME 2: METİNDEN MORSA ÇEVİRİCİ
+        // =========================================================
+        const textInputEl = document.getElementById('textInput');
+        const morseFullOutputEl = document.getElementById('morseFullOutput');
+        const letterBreakdownGridEl = document.getElementById('letterBreakdownGrid');
+        const charCountBadgeEl = document.getElementById('charCountBadge');
+
+        function updateTextToMorseUI() {
+            const rawText = textInputEl.value;
+            const normalized = normalizeTurkishText(rawText);
+            const chars = normalized.split('');
+
+            const fullMorseTokens = [];
+            letterBreakdownGridEl.innerHTML = '';
+            let validCharCount = 0;
+
+            chars.forEach((char, index) => {
+                if (char === ' ' || char === '\n') {
+                    fullMorseTokens.push('/');
+                    const spaceCard = document.createElement('div');
+                    spaceCard.id = `char-card-${index}`;
+                    spaceCard.className = 'letter-card rounded-xl border border-dashed border-slate-800 bg-slate-950/40 p-2.5 flex flex-col items-center justify-center text-center opacity-60';
+                    spaceCard.innerHTML = `
+                        <span class="text-xs font-semibold text-slate-500">BOŞLUK</span>
+                        <span class="font-mono text-base font-bold text-slate-600 my-1">/</span>
+                        <span class="text-[10px] text-slate-600">kelime arası</span>
+                    `;
+                    letterBreakdownGridEl.appendChild(spaceCard);
+                    return;
+                }
+
+                const morse = MORSE_MAP[char];
+                if (morse) {
+                    validCharCount++;
+                    fullMorseTokens.push(morse);
+                    const rhythm = morseToRhythmText(morse);
+
+                    const card = document.createElement('button');
+                    card.type = 'button';
+                    card.id = `char-card-${index}`;
+                    card.onclick = () => playSingleCharacter(char, morse, `char-card-${index}`);
+                    card.className = 'letter-card rounded-xl border border-slate-800 bg-slate-950 hover:border-emerald-500/50 hover:bg-slate-900 p-3 flex flex-col items-center justify-between text-center cursor-pointer focus:outline-none group';
+                    card.innerHTML = `
+                        <div class="w-full flex items-center justify-between text-[10px] text-slate-500">
+                            <span>#${validCharCount}</span>
+                            <span class="opacity-0 group-hover:opacity-100 text-emerald-400 transition">🔊</span>
+                        </div>
+                        <span class="text-xl font-bold text-white my-0.5">${char}</span>
+                        <span class="font-mono text-base font-bold text-emerald-400 tracking-widest">${morse}</span>
+                        <span class="text-[11px] text-slate-400 mt-1 font-medium">${rhythm}</span>
+                    `;
+                    letterBreakdownGridEl.appendChild(card);
+                }
+            });
+
+            morseFullOutputEl.textContent = fullMorseTokens.length > 0 ? fullMorseTokens.join(' ') : '...';
+            charCountBadgeEl.textContent = `${validCharCount} karakter`;
+        }
+
+        async function playFullSequence() {
+            if (isPlayingSequence) {
+                stopPlayback();
+                await sleep(60);
+            }
+
+            const rawText = textInputEl.value;
+            const normalized = normalizeTurkishText(rawText);
+            if (!normalized.trim()) {
+                showToast('Önce çalmak için bir metin yaz.');
+                return;
+            }
+
+            isPlayingSequence = true;
+            isPlaybackCancelled = false;
+            document.getElementById('playBtnText').textContent = 'Çalınıyor...';
+
+            const ditMs = getDitDurationMs();
+            const dahMs = ditMs * 3;
+            const chars = normalized.split('');
+
+            for (let i = 0; i < chars.length; i++) {
+                if (isPlaybackCancelled) break;
+                const ch = chars[i];
+                const card = document.getElementById(`char-card-${i}`);
+
+                if (ch === ' ' || ch === '\n') {
+                    if (card) card.classList.add('active-playing');
+                    await sleep(ditMs * 4);
+                    if (card) card.classList.remove('active-playing');
+                    continue;
+                }
+
+                const morse = MORSE_MAP[ch];
+                if (!morse) continue;
+
+                if (card) {
+                    card.classList.add('active-playing');
+                    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+
+                for (let s = 0; s < morse.length; s++) {
+                    if (isPlaybackCancelled) break;
+                    const sym = morse[s];
+                    await playBeep(sym === '.' ? ditMs : dahMs);
+                    if (s < morse.length - 1) await sleep(ditMs);
+                }
+
+                if (card) card.classList.remove('active-playing');
+                if (i < chars.length - 1 && !isPlaybackCancelled) {
+                    await sleep(ditMs * 3);
+                }
+            }
+
+            isPlayingSequence = false;
+            document.getElementById('playBtnText').textContent = 'Mors Sesini Çal';
+        }
+
+        function clearTextInput() {
+            stopPlayback();
+            textInputEl.value = '';
+            updateTextToMorseUI();
+            textInputEl.focus();
+        }
+
+        textInputEl.addEventListener('input', (e) => {
+            updateTextToMorseUI();
+            if (document.getElementById('typeBeepToggle').checked && !isPlayingSequence) {
+                const val = textInputEl.value;
+                if (val.length > 0 && e.inputType !== 'deleteContentBackward') {
+                    const lastChar = normalizeTurkishText(val.slice(-1));
+                    const morse = MORSE_MAP[lastChar];
+                    if (morse) {
+                        playSingleCharacter(lastChar, morse, `char-card-${val.length - 1}`);
+                    }
+                }
+            }
+        });
+
+        // =========================================================
+        // 5. SEKMELER, AYAR SÜRGÜLERİ VE HIZLI TABLO
+        // =========================================================
+        function switchTab(tabName) {
+            stopPlayback();
+            const tabKeyBtn = document.getElementById('tabMorseKey');
+            const tabTextBtn = document.getElementById('tabTextToMorse');
+            const panelKey = document.getElementById('panelMorseKey');
+            const panelText = document.getElementById('panelTextToMorse');
+
+            if (tabName === 'morseKey') {
+                tabKeyBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-emerald-500 text-slate-950 shadow';
+                tabTextBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white';
+                panelKey.classList.remove('hidden');
+                panelText.classList.add('hidden');
+            } else {
+                tabTextBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-emerald-500 text-slate-950 shadow';
+                tabKeyBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white';
+                panelText.classList.remove('hidden');
+                panelKey.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('volSlider').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            settings.volume = val / 100;
+            document.getElementById('volValue').textContent = `%${val}`;
+        });
+
+        document.getElementById('wpmSlider').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            settings.wpm = val;
+            document.getElementById('wpmValue').textContent = `${val} WPM`;
+        });
+
+        document.getElementById('freqSlider').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            settings.frequency = val;
+            document.getElementById('freqValue').textContent = `${val} Hz`;
+        });
+
+        document.getElementById('pauseSlider').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            settings.letterPauseMs = val;
+            document.getElementById('pauseValue').textContent = `${(val / 1000).toFixed(2)} sn`;
+        });
+
+        function buildCheatSheet() {
+            const grid = document.getElementById('cheatSheetGrid');
+            const alphanumeric = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('');
+            alphanumeric.forEach(ch => {
+                const code = MORSE_MAP[ch];
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => playSingleCharacter(ch, code);
+                btn.className = 'p-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/50 flex flex-col items-center justify-center transition cursor-pointer';
+                btn.innerHTML = `
+                    <span class="text-sm font-bold text-white">${ch}</span>
+                    <span class="font-mono text-xs text-emerald-400 mt-0.5">${code}</span>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        function toggleCheatSheet() {
+            const content = document.getElementById('cheatSheetContent');
+            const arrow = document.getElementById('cheatSheetArrow');
+            content.classList.toggle('hidden');
+            arrow.classList.toggle('rotate-180');
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function copyPlainString(text) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast('Mors kodu panoya kopyalandı!');
+            } catch (err) {
+                showToast('Kopyalama başarısız oldu.');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            document.getElementById('toastMessage').textContent = msg;
+            box.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.add('translate-y-20', 'opacity-0');
+            }, 2200);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            updateTextToMorseUI();
+            buildCheatSheet();
+        });
+    </script>
+</body>
+</html>
+```
